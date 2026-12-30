@@ -13,9 +13,10 @@ Nothing goes through git, so a run takes seconds per name.
 ### K8s
 `k8s/apply.sh` creates a daily CronJob on the `local-registry=true` node, using rc-refresh's checkout there
 (`/mnt/data/dpsrv/rc/secrets/{bind,letsencrypt,certbot}`). It always runs `certonly.sh`, which requests exactly the
-current zones and does nothing until the certificate is due. It keeps the lineage `live/domain` points to
-(`--cert-name`), so the renewed files land in directories git already tracks. rc-refresh's next run commits and
-pushes them and republishes the `letsencrypt-live-domain-*` and istio `domain-credential` secrets.
+current zones and does nothing until the certificate is due. The lineage is always `domain`
+(`--cert-name domain`), so `live/domain/` is the certificate itself and zone changes never rename it. rc-refresh's
+next run commits and pushes the files (its `sync-git.sh` needs `-uall` for the first run, which creates new
+directories) and republishes the `letsencrypt-live-domain-*` and istio `domain-credential` secrets.
 
 `docker/build.sh` builds and pushes the image tag in `k8s/01-cronjob.yaml` and drops cached copies from the nodes.
 Run once by hand with `kubectl -n dpsrv create job --from=cronjob/certbot-dns certbot-dns-manual`.
