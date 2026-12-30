@@ -1,0 +1,52 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  namespace: dpsrv
+  name: certbot-dns
+spec:
+  schedule: '17 3 * * *' # daily, certbot does nothing until the certificate is due
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0 # Let's Encrypt rate limits failures, retry tomorrow
+      template:
+        metadata:
+          annotations:
+            sidecar.istio.io/inject: "false" # a sidecar keeps the Job from completing
+        spec:
+          # rc-refresh's checkout lives here. Its next run commits and pushes the renewed certificate,
+          # and republishes the letsencrypt-live-domain-* and istio domain-credential secrets.
+          nodeSelector:
+            local-registry: 'true'
+          restartPolicy: Never
+          containers:
+            - name: certbot-dns
+              image: maxfortun/private:certbot-dns-1
+              command: ["/bin/sh", "-c", "set -a; . /etc/certbot/certbot.env; set +a; exec /opt/certbot/docker-entrypoint.sh"]
+              volumeMounts:
+                - name: bind # named.conf.zones for the domain list, acme.key for nsupdate
+                  mountPath: /etc/bind
+                  readOnly: true
+                - name: letsencrypt
+                  mountPath: /etc/letsencrypt
+                - name: certbot # certbot.env: LETSENCRYPT_EMAIL
+                  mountPath: /etc/certbot
+                  readOnly: true
+          enableServiceLinks: false
+          imagePullSecrets:
+            - name: dockerhub-dpsrv
+          volumes:
+            - name: bind
+              hostPath:
+                path: /mnt/data/dpsrv/rc/secrets/bind
+                type: Directory
+            - name: letsencrypt
+              hostPath:
+                path: /mnt/data/dpsrv/rc/secrets/letsencrypt
+                type: Directory
+            - name: certbot
+              hostPath:
+                path: /mnt/data/dpsrv/rc/secrets/certbot
+                type: Directory

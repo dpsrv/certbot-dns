@@ -7,4 +7,4 @@ docker run -it --rm \
 	-v $DPSRV_HOME/rc/secrets/letsencrypt/:/etc/letsencrypt/ \
 	--name dpsrv-certbot-dns-latest \
 	--entrypoint '' \
-	dpsrv/certbot-dns:latest "$@"
+	maxfortun/private:certbot-dns-1 "$@"
